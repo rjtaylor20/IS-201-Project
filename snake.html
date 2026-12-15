@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trail Snake</title>
+
+    <style>
+
+        body {
+            background-color: #e8eee8;
+            font-family: Arial, sans-serif;
+            color: #26352b;
+            text-align: center;
+            margin: 0;
+        }
+
+        .header {
+            background-color: #344e41;
+            color: white;
+            padding: 25px;
+        }
+
+        .game-container {
+            background-color: white;
+            max-width: 550px;
+            margin: 30px auto;
+            padding: 25px;
+            border-radius: 12px;
+        }
+
+        canvas {
+            background-color: #dce8dc;
+            border: 4px solid #344e41;
+            border-radius: 5px;
+            max-width: 100%;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        button, select {
+            padding: 10px 18px;
+            margin: 8px;
+            border: none;
+            border-radius: 5px;
+            font-size: 15px;
+        }
+
+        button {
+            background-color: #344e41;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #52796f;
+        }
+
+        select {
+            border: 1px solid #aaa;
+        }
+
+        #message {
+            font-weight: bold;
+            margin: 15px;
+            min-height: 22px;
+        }
+
+        .instructions {
+            background-color: #dce8dc;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 8px;
+        }
+
+        a {
+            color: #344e41;
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h1>Trail Snake</h1>
+        <p>Explore the wilderness, collect supplies, and avoid running into yourself!</p>
+    </div>
+
+
+    <div class="game-container">
+
+        <div class="scoreboard">
+            <div>Score: <span id="score">0</span></div>
+            <div>High Score: <span id="highScore">0</span></div>
+        </div>
+
+        <canvas id="game" width="400" height="400"></canvas>
+
+        <p id="message">Press Start to begin your adventure!</p>
+
+        <label for="difficulty">Difficulty:</label>
+
+        <select id="difficulty">
+            <option value="180">Easy</option>
+            <option value="120" selected>Medium</option>
+            <option value="75">Hard</option>
+        </select>
+
+        <br>
+
+        <button onclick="startGame()">Start Game</button>
+
+        <button onclick="resetGame()">Restart</button>
+
+
+        <div class="instructions">
+            <h3>How to Play</h3>
+
+            <p>Use the arrow keys or WASD to control your snake.</p>
+
+            <p>Collect the green supplies to earn points.</p>
+
+            <p>Avoid hitting the walls or running into yourself!</p>
+        </div>
+
+    </div>
+
+
+    <p>
+        <a href="index.html">Return to Main Page</a>
+    </p>
+
+
+    <script>
+
+        // Set up the game board
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+
+        const box = 20;
+
+        // Create the snake
+        let snake = [
+            { x: 200, y: 200 },
+            { x: 180, y: 200 },
+            { x: 160, y: 200 }
+        ];
+
+        // Set the initial direction
+        let direction = "RIGHT";
+
+        // Create the food
+        let food = {
+            x: 100,
+            y: 100
+        };
+
+        // Game variables
+        let score = 0;
+        let highScore = Number(localStorage.getItem("snakeHighScore")) || 0;
+        let gameLoop = null;
+        let gameRunning = false;
+
+        // Display the high score
+        document.getElementById("highScore").innerText = highScore;
+
+
+        // Listen for keyboard controls
+        document.addEventListener("keydown", changeDirection);
+
+
+        function changeDirection(event) {
+
+            let key = event.key.toLowerCase();
+
+            // Prevent the browser from scrolling with arrow keys
+            if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+                event.preventDefault();
+            }
+
+            if ((key === "arrowup" || key === "w") && direction !== "DOWN") {
+                direction = "UP";
+            }
+
+            else if ((key === "arrowdown" || key === "s") && direction !== "UP") {
+                direction = "DOWN";
+            }
+
+            else if ((key === "arrowleft" || key === "a") && direction !== "RIGHT") {
+                direction = "LEFT";
+            }
+
+            else if ((key === "arrowright" || key === "d") && direction !== "LEFT") {
+                direction = "RIGHT";
+            }
+        }
+
+
+        // Start the game
+        function startGame() {
+
+            // Do not start another game loop if already running
+            if (gameRunning) {
+                return;
+            }
+
+            gameRunning = true;
+
+            document.getElementById("message").innerText = "Adventure in progress!";
+
+            let speed = Number(document.getElementById("difficulty").value);
+
+            gameLoop = setInterval(drawGame, speed);
+        }
+
+
+        // Restart the game
+        function resetGame() {
+
+            clearInterval(gameLoop);
+
+            snake = [
+                { x: 200, y: 200 },
+                { x: 180, y: 200 },
+                { x: 160, y: 200 }
+            ];
+
+            direction = "RIGHT";
+
+            score = 0;
+
+            document.getElementById("score").innerText = score;
+
+            food = randomFood();
+
+            gameRunning = false;
+
+            document.getElementById("message").innerText =
+                "Game reset! Press Start to play again.";
+
+            drawBoard();
+        }
+
+
+        // Generate food at a random location
+        function randomFood() {
+
+            let newFood;
+
+            do {
+                newFood = {
+                    x: Math.floor(Math.random() * 20) * box,
+                    y: Math.floor(Math.random() * 20) * box
+                };
+            }
+            while (snake.some(segment =>
+                segment.x === newFood.x && segment.y === newFood.y
+            ));
+
+            return newFood;
+        }
+
+
+        // Draw the game board
+        function drawBoard() {
+
+            ctx.fillStyle = "#dce8dc";
+            ctx.fillRect(0, 0, 400, 400);
+
+            // Draw the snake
+            snake.forEach(function(segment, index) {
+
+                ctx.fillStyle = index === 0 ? "#344e41" : "#52796f";
+
+                ctx.fillRect(
+                    segment.x,
+                    segment.y,
+                    box - 2,
+                    box - 2
+                );
+
+            });
+
+            // Draw the food
+            ctx.fillStyle = "#8a5a32";
+
+            ctx.fillRect(
+                food.x,
+                food.y,
+                box - 2,
+                box - 2
+            );
+
+        }
+
+
+        // Main game function
+        function drawGame() {
+
+            // Find the snake's next position
+            let head = {
+                x: snake[0].x,
+                y: snake[0].y
+            };
+
+            if (direction === "UP") head.y -= box;
+            if (direction === "DOWN") head.y += box;
+            if (direction === "LEFT") head.x -= box;
+            if (direction === "RIGHT") head.x += box;
+
+
+            // Check if the snake hits a wall
+            if (
+                head.x < 0 ||
+                head.x >= 400 ||
+                head.y < 0 ||
+                head.y >= 400
+            ) {
+                endGame();
+                return;
+            }
+
+
+            // Check if the snake hits itself
+            let eating = head.x === food.x && head.y === food.y;
+
+            let bodyToCheck = eating ? snake : snake.slice(0, -1);
+
+            let collision = bodyToCheck.some(segment =>
+                segment.x === head.x && segment.y === head.y
+            );
+
+            if (collision) {
+                endGame();
+                return;
+            }
+
+
+            // Add the new head
+            snake.unshift(head);
+
+
+            // Check if the snake eats the food
+            if (eating) {
+
+                score += 10;
+
+                document.getElementById("score").innerText = score;
+
+                food = randomFood();
+
+                // Update the high score
+                if (score > highScore) {
+
+                    highScore = score;
+
+                    localStorage.setItem("snakeHighScore", highScore);
+
+                    document.getElementById("highScore").innerText = highScore;
+                }
+
+            }
+
+            else {
+
+                // Remove the tail if food was not eaten
+                snake.pop();
+
+            }
+
+
+            // Draw everything
+            drawBoard();
+
+        }
+
+
+        // End the game
+        function endGame() {
+
+            clearInterval(gameLoop);
+
+            gameRunning = false;
+
+            document.getElementById("message").innerText =
+                "Game Over! Your final score was " + score + ".";
+
+        }
+
+
+        // Draw the initial game board
+        drawBoard();
+
+    </script>
+
+</body>
+</html>
